@@ -1,0 +1,4 @@
+escenario,poblacion_area_tren,tasa_metro_por_1000_hab,factor_relativo_uso,viajes_dia_habil,viajes_dia_finde,viajes_anuales,meses_rampa
+Bajo,50369,25.3,0.4,510,165,146433,36
+Medio,60571,28.3,0.7,1202,388,345141,24
+Alto,70645,32.2,1.1,2503,809,718826,12
