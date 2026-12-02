@@ -1,0 +1,7 @@
+# Datos pesados que se bajan aparte (ver README)
+dat-ab-usos-2026.csv
+*.gpkg
+*.gpkg.gz
+*.geojson
+*.parquet
+__pycache__/

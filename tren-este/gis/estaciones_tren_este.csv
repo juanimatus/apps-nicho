@@ -1,0 +1,20 @@
+orden,estacion,tramo,departamento,lat,lon,aproximada,fuente_coord,nota
+1,Libertador General San Martín (La Colonia),La Colonia–Gutiérrez,Junín,-33.09208,-68.47802,sitio previo,OSM node/675031318,Estación del FC San Martín ya mapeada en OSM antes del proyecto; se asume el mismo sitio
+2,Palmira,La Colonia–Gutiérrez,San Martín,-33.04736,-68.56214,sitio previo,OSM node/675014137,Estación del FC San Martín ya mapeada en OSM antes del proyecto; se asume el mismo sitio
+3,Barcala,La Colonia–Gutiérrez,Maipú,-33.0294,-68.59808,sitio previo,OSM node/2843418805,Estación del FC San Martín ya mapeada en OSM antes del proyecto; se asume el mismo sitio
+4,Fray Luis Beltrán,La Colonia–Gutiérrez,Maipú,-33.00932,-68.65148,sitio previo,OSM node/675620233,Estación del FC San Martín ya mapeada en OSM antes del proyecto; se asume el mismo sitio
+5,Rodeo del Medio,La Colonia–Gutiérrez,Maipú,-32.99604,-68.68659,sitio previo,OSM node/675014210,Estación del FC San Martín ya mapeada en OSM antes del proyecto; se asume el mismo sitio
+6,General Ortega,La Colonia–Gutiérrez,Maipú,-32.98282,-68.72142,sitio previo,OSM node/12311813739,Estación en desuso del FC San Martín en OSM (disused:railway=station); se asume el mismo sitio
+7,Coquimbito,La Colonia–Gutiérrez,Maipú,-32.97268,-68.74861,sitio previo,OSM node/10221229687,Estación del FC San Martín ya mapeada en OSM antes del proyecto; se asume el mismo sitio
+8,Gutiérrez,La Colonia–Gutiérrez,Maipú,-32.95958,-68.7827,no,OSM node/7098749745;node/13806339304;node/13806339303,Combina con Metrotranvía
+9,Maza,Gutiérrez–Vieytes,Maipú,-32.95701,-68.7895,no,OSM node/13806339331;node/13806339330,
+10,Juan B. Justo,Gutiérrez–Vieytes,Maipú,-32.96498,-68.7969,no,OSM node/13806339396;node/13806339391,
+11,Parque Metropolitano,Gutiérrez–Vieytes,Maipú,-32.97416,-68.80105,no,OSM node/13806339411;node/13806339406,
+12,Rivadavia,Gutiérrez–Vieytes,Maipú,-32.97754,-68.80257,no,OSM node/13806339426;node/13806339421,
+13,Videla Castillo,Gutiérrez–Vieytes,Maipú,-32.99259,-68.80942,no,OSM node/13806339439;node/13806339430,
+14,Club FADEP,Gutiérrez–Vieytes,Maipú,-33.00117,-68.80933,no,OSM node/13806339497;node/13806339498,
+15,Manuel A. Sáez,Gutiérrez–Vieytes,Maipú,-33.00579,-68.81417,no,OSM node/13806339511;node/13806339510,
+16,Vieytes,Gutiérrez–Vieytes,Luján de Cuyo,-33.00214,-68.83153,no,OSM node/13806339586;node/13806339585,
+17,Terrada,Vieytes–Pueyrredón,Luján de Cuyo,-32.99898,-68.8471,no,OSM node/13806339596;node/13806339595,
+18,Bulnes,Vieytes–Pueyrredón,Luján de Cuyo,-32.99764,-68.85477,no,OSM node/13806339602;node/13806339601,
+19,Pueyrredón,Vieytes–Pueyrredón,Luján de Cuyo,-32.9947,-68.8643,no,OSM node/13806339618;node/13806339617,Combina con Metrotranvía
