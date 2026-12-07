@@ -36,14 +36,39 @@ Ejemplo realista: 4 materias, 1 clase de 2 h por semana, 16 semanas = 128 horas 
 
 ---
 
-## Paso 0. Conseguir las grabaciones
+## Paso 0. Conseguir las grabaciones (Windows, sin opción de descarga)
 
-La UAI usa **Blackboard Collaborate** dentro de UAIOnline Ultra. En la sección de grabaciones de cada materia, si el profe habilitó "permitir descargas", aparece la opción de descargar el MP4. Si no aparece:
+En la UAI las clases se graban en **Blackboard Collaborate** (dentro de UAIOnline Ultra). Si no te aparece "Descargar", grabás el audio vos mientras reproducís la grabación (o mientras estás en la clase en vivo, que no te cuesta tiempo extra). Usalo solo para estudiar y no lo compartas.
 
-1. Pedile al profe (o a soportebbcollaborate@uai.edu.ar) que habilite la descarga de grabaciones. Es una casilla en la configuración de la sesión.
-2. Como alternativa, grabá solo el audio mientras mirás la grabación (por ejemplo con OBS o la grabadora de Windows). Usalo solo para estudiar, sin compartirlo.
+**Con la Barra de juegos de Windows (ya viene instalada):**
 
-Guardá cada archivo en `Clases/<Nombre de la materia>/`. El nombre de la carpeta es el nombre del cuaderno.
+1. Configuración (Win + I) → **Juegos** → **Capturas**:
+   - **Duración máxima de grabación**: 4 horas (viene en 2 h y cortaría clases largas).
+   - **Capturar audio al grabar**: activado, con la opción de grabar **todo el audio del sistema** (no solo el del juego).
+   - Ahí mismo ves la carpeta donde se guardan: `Vídeos\Capturas`.
+2. Abrí la grabación de la clase en el navegador y hacé clic adentro del video.
+3. Apretá **Win + Alt + R** para empezar a grabar. Dale play. Al terminar, **Win + Alt + R** otra vez.
+4. Mové el archivo de `Vídeos\Capturas` a `Clases\<Materia>\` y renombralo, por ejemplo `2026-11-12 Unidad 4.mp4`.
+
+Tips:
+- Dejá el volumen de Windows prendido (podés bajarlo, pero no en silencio, o se graba mudo). Cerrá Spotify, WhatsApp Web, etc., para que no se metan sonidos.
+- El reproductor de Collaborate permite subir la velocidad. A **1,25x** Whisper transcribe bien y ahorrás 25% del tiempo; las marcas `[hh:mm:ss]` quedan en tiempo acelerado (multiplicalas por 1,25 para ubicarte en el video). A 2x la transcripción empeora: no lo recomiendo.
+- Vale la pena pedir que habiliten la descarga: es una casilla que el profe activa en la configuración de la sesión (o escribile a soportebbcollaborate@uai.edu.ar). Si la habilitan, te ahorrás todo este paso.
+
+### Tus materias (nombres de carpeta)
+
+Creá estas carpetas dentro de `Clases\`. Cada una se vuelve el cuaderno "UAI · <nombre>":
+
+| Carpeta | Prioridad | Qué más subir al mismo cuaderno |
+|---|---|---|
+| `Programación 2` | Alta (recuperatorio) | Consignas y parciales viejos, código de ejemplo |
+| `Metodologías de Desarrollo de Sistemas 2` | Alta (recuperatorio) | Diapositivas y apuntes de la cátedra |
+| `Programación Orientada a Objetos` | Media | Diapositivas, ejercicios |
+| `Sistemas de Computación 1` | Media | Diapositivas, apuntes |
+| `Laboratorio de Cálculo` | Media | PDF de guías de ejercicios resueltos |
+| `Cálculo Infinitesimal` | Media | PDF de teoría y prácticos (muy importante, ver abajo) |
+
+**Ojo con Cálculo:** la transcripción solo tiene lo que el profe *dice*. Lo que escribe en el pizarrón o en la pantalla (fórmulas, desarrollos) no queda. Para Cálculo Infinitesimal y Laboratorio de Cálculo, el audio sirve para "¿qué dijo que entra?" y "¿qué tipo de ejercicio va a tomar?", pero subí también los PDF de teoría y práctica al cuaderno. Para Programación y Metodologías, el audio solo ya rinde mucho.
 
 ## Paso 1. Instalar Python y ffmpeg (una sola vez)
 
