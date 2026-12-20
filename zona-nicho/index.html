@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zona Nicho — qué le falta a tu zona</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161d25; --panel2:#1d2630; --line:#2a3541; --txt:#e8edf2; --mut:#8b9aa9;
+    --acc:#e0452f; --ok:#3fae5a; --warn:#e3a21a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);display:flex}
+  #side{width:400px;max-width:100%;height:100%;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:14px 14px 40px;flex:none}
+  #map{flex:1;height:100%;min-width:0}
+  h1{font-size:18px;margin:0 0 2px}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+  label.t{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-bottom:5px}
+  input[type=text],select{width:100%;background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  button{background:#0f1419;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:none}
+  .row>input[type=text]{flex:1;min-width:0;width:auto}
+  .presets button{padding:4px 8px;font-size:12px}
+  .presets button.on{border-color:var(--acc);color:var(--acc)}
+  .big{font-size:22px;font-weight:700}
+  #sugg{margin-top:6px}
+  #sugg div{padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px}
+  #sugg div:hover{background:#0f1419}
+  #status{font-size:12.5px;color:var(--mut);min-height:18px}
+  #status.err{color:#ff8a7a}
+  .grp{margin-top:12px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:6px}
+  .grp .dot{width:10px;height:10px;border-radius:50%}
+  .cat{display:grid;grid-template-columns:18px 1fr auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .cat:last-child{border-bottom:0}
+  .cat .n{font-variant-numeric:tabular-nums;font-weight:700;min-width:22px;text-align:right}
+  .cat .d{color:var(--mut);font-size:12px;display:block}
+  .badge{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}
+  .b-gap{background:rgba(224,69,47,.18);color:#ff9585}
+  .b-low{background:rgba(227,162,26,.18);color:#f0bc4a}
+  .b-ok{background:rgba(63,174,90,.18);color:#6ed08a}
+  .b-wide{background:#222c37;color:var(--mut)}
+  .b-na{background:#222c37;color:var(--mut)}
+  .idea{font-size:12.5px;color:var(--mut);padding:6px 8px;margin:4px 0 0;border-left:3px solid var(--acc);background:#10161c;border-radius:0 6px 6px 0}
+  #summary li{margin:3px 0}
+  .note{font-size:12px;color:var(--mut)}
+  .note b{color:var(--txt)}
+  .legend{font-size:12px;color:var(--mut);display:flex;gap:10px;align-items:center;margin-top:6px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block;vertical-align:-2px}
+  .leaflet-container{background:#dfe3e8;font:inherit}
+  .pop b{display:block}
+  .pop small{color:#555}
+  @media (max-width:820px){
+    body{flex-direction:column-reverse}
+    #side{width:100%;height:58%;border-right:0;border-top:1px solid var(--line)}
+    #map{height:42%;flex:none;width:100%}
+  }
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>Zona <span>Nicho</span></h1>
+  <p class="sub">Elegí un punto y un radio: la app consulta OpenStreetMap y te muestra qué hay y, sobre todo, <b>qué falta</b> para generar trabajo local.</p>
+
+  <div class="box">
+    <label class="t">Ubicación</label>
+    <div class="row" style="flex-wrap:nowrap">
+      <input id="q" type="text" placeholder="Barrio, localidad o dirección (ej: Palmira, Mendoza)" autocomplete="off">
+      <button id="btnSearch">Buscar</button>
+    </div>
+    <div id="sugg"></div>
+    <div class="row" style="margin-top:6px">
+      <button id="btnGeo">📍 Mi ubicación</button>
+      <span class="note">o tocá el mapa para mover el punto</span>
+    </div>
+  </div>
+
+  <div class="box">
+    <label class="t">Radio de análisis</label>
+    <div class="row" style="justify-content:space-between;align-items:baseline">
+      <span class="big" id="rLabel">2 km</span>
+      <span class="note" id="rScale"></span>
+    </div>
+    <input id="radius" type="range" min="0.25" max="30" step="0.25" value="2">
+    <div class="row presets" id="presets" style="margin-top:6px">
+      <button data-r="0.5">500 m · barrio</button>
+      <button data-r="2">2 km · localidad</button>
+      <button data-r="5">5 km</button>
+      <button data-r="10">10 km · distrito</button>
+      <button data-r="25">25 km · región</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="row" style="justify-content:space-between">
+      <button class="pri" id="btnRun">Analizar zona</button>
+      <span class="row"><button id="btnCsv">CSV</button><button id="btnGeojson">GeoJSON</button></span>
+    </div>
+    <div id="status" style="margin-top:8px"></div>
+  </div>
+
+  <div class="box" id="boxSummary" hidden>
+    <label class="t">Lectura rápida</label>
+    <ul id="summary" style="margin:0;padding-left:18px"></ul>
+  </div>
+
+  <div class="box">
+    <label class="t">Mapa de cobertura (como en la imagen)</label>
+    <select id="covCat"><option value="">— sin cobertura —</option></select>
+    <div class="row" style="margin-top:8px;align-items:baseline;justify-content:space-between">
+      <span class="note">Se considera cubierto si hay uno a menos de:</span>
+      <b id="covLabel">—</b>
+    </div>
+    <input id="covThr" type="range" min="0.25" max="30" step="0.25" value="0.5">
+    <div class="legend"><span><i class="sw" style="background:#3fae5a"></i> cubierto</span><span><i class="sw" style="background:#e0452f"></i> sin cobertura</span></div>
+    <div id="covInfo" class="note" style="margin-top:4px"></div>
+    <div id="covIdea"></div>
+  </div>
+
+  <div id="results"></div>
+
+  <p class="note" style="margin-top:16px">
+    <b>Ojo con los datos:</b> OpenStreetMap lo cargan voluntarios. En zonas rurales y en rubros como bodegas chicas, galpones o ductos puede faltar información.
+    Un "hueco" es una <b>pista para ir a verificar en el territorio</b> (hablar con vecinos, municipio, cámaras), no una conclusión.
+    "Escaso" = 1 o 2 en el radio. "Ampliar radio" = el rubro se evalúa a mayor escala que la elegida.
+  </p>
+</div>
+<div id="map"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script>
+/* ============ Definición de rubros ============
+   any: lista de selectores alternativos; cada selector = lista de condiciones [clave, valor, esRegex]
+   reach: escala típica (km) a la que tiene sentido evaluar el rubro
+*/
+const GROUPS = {
+  barrio:   {name:'Abastecimiento barrial',      color:'#d9482b'},
+  agro:     {name:'Agro y agroindustria',        color:'#3d9a37'},
+  logistica:{name:'Logística y transporte',      color:'#2f6fd0'},
+  energia:  {name:'Energía',                     color:'#d9a000'},
+  oilgas:   {name:'Petróleo y gas',              color:'#8a5ac8'},
+  empleo:   {name:'Formación y servicios al trabajo', color:'#12908a'}
+};
+const CATS = [
+  // Barrial
+  {id:'carniceria',g:'barrio',name:'Carnicerías',reach:0.5,any:[[['shop','butcher']]],idea:'Carnicería de barrio o punto de venta directo de productores locales (cortes, embutidos).'},
+  {id:'verduleria',g:'barrio',name:'Verdulerías y fruterías',reach:0.5,any:[[['shop','greengrocer|farm',1]]],idea:'Verdulería/feria con compra directa a quintas y fincas de la zona.'},
+  {id:'panaderia',g:'barrio',name:'Panaderías',reach:0.5,any:[[['shop','bakery|pastry',1]]],idea:'Panadería o microemprendimiento de panificados con reparto.'},
+  {id:'super',g:'barrio',name:'Almacenes y supermercados',reach:0.5,any:[[['shop','supermarket|convenience|general|grocery',1]]],idea:'Autoservicio/almacén; también punto de retiro para e-commerce local.'},
+  {id:'ferreteria',g:'barrio',name:'Ferreterías y corralones',reach:1.5,any:[[['shop','hardware|doityourself|trade|building_materials',1]]],idea:'Ferretería/corralón: insumos de obra y mantenimiento para la zona.'},
+  {id:'farmacia',g:'barrio',name:'Farmacias',reach:1,any:[[['amenity','pharmacy']]],idea:'Farmacia o botiquín con servicios (vacunatorio, envíos).'},
+  // Agro
+  {id:'bodega',g:'agro',name:'Bodegas',reach:10,any:[[['craft','winery']],[['industrial','winery']],[['building','winery']]],idea:'Bodega boutique o servicio de elaboración a façon para fincas chicas.'},
+  {id:'insumosagro',g:'agro',name:'Insumos y maquinaria agrícola',reach:10,any:[[['shop','agrarian|farm|garden_centre',1]],[['shop','trade'],['trade','agrarian|agricultural|farm',1]]],idea:'Agroinsumos, repuestos y servicio técnico de maquinaria (tractores, riego, malla antigranizo).'},
+  {id:'frio',g:'agro',name:'Frío, empaque y agroindustria',reach:15,any:[[['industrial','cold_storage|packaging|food_processing|fruit|agricultural|dried',1]],[['building','cold_storage']],[['man_made','works'],['product','fruit|wine|vegetable|food|olive',1]]],idea:'Cámara de frío compartida, packing o planta de conservas/deshidratado: agrega valor y evita vender fruta "a precio de cosecha".'},
+  {id:'riego',g:'agro',name:'Riego (canales y diques)',reach:10,any:[[['waterway','canal|drain']],[['man_made','water_well|water_tower|reservoir_covered|pumping_station',1]]],idea:'Infraestructura hídrica: clave para saber dónde hay agua para producir y expandir superficie.'},
+  // Logística
+  {id:'deposito',g:'logistica',name:'Depósitos y centros logísticos',reach:5,any:[[['building','warehouse']],[['industrial','warehouse|logistics|distribution',1]],[['office','logistics']],[['landuse','industrial'],['name','log[ií]stic|dep[óo]sito|distribuci[óo]n|cargas',1]]],idea:'Centro de acopio/cross-docking para pymes locales: consolidar cargas y repartir último tramo.'},
+  {id:'combustible',g:'logistica',name:'Estaciones de servicio',reach:5,any:[[['amenity','fuel']]],idea:'Estación con servicios para transporte pesado (playa, duchas, gomería, GNC).'},
+  {id:'taller',g:'logistica',name:'Talleres, gomerías y repuestos',reach:3,any:[[['shop','car_repair|tyres|car_parts|truck|motorcycle_repair',1]],[['craft','car_repair|mechanic|welder|metal_construction',1]]],idea:'Taller pesado, gomería y soldadura para flotas y maquinaria agrícola.'},
+  {id:'ferro',g:'logistica',name:'Estaciones y paradas de tren',reach:10,any:[[['railway','station|halt',1]],[['public_transport','station'],['train','yes']]],idea:'Nodo ferroviario: potencial de carga/pasajeros y centro logístico multimodal.'},
+  {id:'transporte',g:'logistica',name:'Empresas de transporte y cargas',reach:5,any:[[['office','logistics|transport|forwarding',1]],[['amenity','truck_stop|parking'],['hgv','yes|designated',1]],[['shop','trade'],['trade','truck',1]]],idea:'Playa de camiones o empresa de fletes con base local.'},
+  // Energía
+  {id:'generacion',g:'energia',name:'Plantas generadoras',reach:25,any:[[['power','plant|generator',1]]],idea:'Generación distribuida (solar, hidro chica) para industrias y fincas.'},
+  {id:'solar',g:'energia',name:'Solar (parques y paneles)',reach:15,any:[[['generator:source','solar']],[['plant:source','solar']]],idea:'Parque solar o paneles para bombeo de riego, cámaras de frío y bodegas (baja costo de energía).'},
+  {id:'subestacion',g:'energia',name:'Subestaciones eléctricas',reach:25,any:[[['power','substation']]],idea:'Capacidad de conexión disponible: condiciona dónde puede instalarse industria.'},
+  // Oil & Gas
+  {id:'pozo',g:'oilgas',name:'Pozos y yacimientos',reach:30,any:[[['man_made','petroleum_well|wellhead',1]],[['industrial','oil|gas|wellsite',1]]],idea:'Actividad extractiva cercana: proveedores de servicios (transporte, soldadura, ingeniería, catering).'},
+  {id:'ducto',g:'oilgas',name:'Ductos (tramos)',reach:30,any:[[['man_made','pipeline'],['substance','oil|gas|fuel|petroleum',1]]],idea:'Traza de ductos: oportunidades en mantenimiento, inspección y servicios asociados.'},
+  {id:'tanque',g:'oilgas',name:'Tanques y plantas de combustible',reach:25,any:[[['man_made','storage_tank'],['content','oil|gas|fuel|petroleum|diesel|gasoline|lpg|cng',1]],[['industrial','refinery|oil_mill|fuel_depot|gas',1]],[['man_made','petroleum_well|oil_storage|gas_storage|storage_tank'],['operator','ypf|oil|petrol|gas|combustible',1]]],idea:'Acopio y fraccionado de combustibles/GLP: logística de distribución regional.'},
+  {id:'gnc',g:'oilgas',name:'Estaciones GNC / GLP',reach:10,any:[[['amenity','fuel'],['fuel:cng','yes']],[['amenity','fuel'],['fuel:lpg','yes']]],idea:'Punto de GNC/GLP para flotas livianas y transporte local.'},
+  // Empleo
+  {id:'tecnica',g:'empleo',name:'Escuelas técnicas / agrotécnicas',reach:10,any:[[['amenity','school|college',1],['name','t[eé]cnic|agro|industrial|oficios|formaci[óo]n profesional',1]]],idea:'Alianza escuela–empresa: pasantías y formación a medida de lo que falta en la zona.'},
+  {id:'universidad',g:'empleo',name:'Universidades e institutos',reach:25,any:[[['amenity','university|college',1]]],idea:'Sede o extensión: vinculación para I+D, prácticas y capacitación.'},
+  {id:'parqueind',g:'empleo',name:'Zonas / parques industriales',reach:15,any:[[['landuse','industrial']]],idea:'Suelo industrial: si es escaso, hay una demanda de lotes o galpones compartidos.'},
+  {id:'banco',g:'empleo',name:'Bancos y cajeros',reach:3,any:[[['amenity','bank|atm',1]]],idea:'Acceso a crédito y cobros: sin esto, la formalización de pymes se complica.'}
+];
+const CBY = Object.fromEntries(CATS.map(c=>[c.id,c]));
+
+/* ============ Estado ============ */
+const $ = id => document.getElementById(id);
+const state = {
+  lat:-33.0436, lng:-68.5614, r:2,
+  enabled:Object.fromEntries(CATS.map(c=>[c.id,true])),
+  els:[], loaded:false, byCat:{}
+};
+
+/* ============ Utilidades ============ */
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function hav(lat1,lon1,lat2,lon2){
+  const R=6371000,t=Math.PI/180,dLa=(lat2-lat1)*t,dLo=(lon2-lon1)*t;
+  const a=Math.sin(dLa/2)**2+Math.cos(lat1*t)*Math.cos(lat2*t)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(a));
+}
+function fmtDist(m){return m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?1:0)+' km'}
+function fmtR(km){return km<1?Math.round(km*1000)+' m':(km%1?km.toFixed(2).replace(/0$/,''):km)+' km'}
+function scaleLabel(km){
+  if(km<=1) return 'escala barrio (se camina)';
+  if(km<=3) return 'escala localidad';
+  if(km<=8) return 'escala ciudad chica';
+  if(km<=15) return 'escala distrito';
+  return 'escala regional';
+}
+function selStr(sel){
+  return sel.map(([k,v,rx])=>rx?`["${k}"~"${v}",i]`:`["${k}"="${v}"]`).join('');
+}
+function selMatch(sel,tags){
+  return sel.every(([k,v,rx])=>{
+    const t=tags[k]; if(t===undefined) return false;
+    return rx?new RegExp(v,'i').test(t):t===v;
+  });
+}
+function catsOf(tags){
+  const out=[];
+  for(const c of CATS){ if(c.any.some(s=>selMatch(s,tags))) out.push(c.id); }
+  return out;
+}
+
+/* ============ Mapa ============ */
+const map = L.map('map',{zoomControl:true}).setView([state.lat,state.lng],13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+const gridLayer=L.layerGroup().addTo(map);
+const poiLayer=L.layerGroup().addTo(map);
+let circle=null, centerMarker=null;
+
+function drawCircle(){
+  if(circle) map.removeLayer(circle);
+  if(centerMarker) map.removeLayer(centerMarker);
+  circle=L.circle([state.lat,state.lng],{radius:state.r*1000,color:'#e0452f',weight:3,fillColor:'#e0452f',fillOpacity:.06,interactive:false}).addTo(map);
+  centerMarker=L.circleMarker([state.lat,state.lng],{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map).bindTooltip('Mi zona',{permanent:true,direction:'top',offset:[0,-8]});
+}
+function fitCircle(){ map.fitBounds(circle.getBounds(),{padding:[20,20]}); }
+
+/* ============ UI: radio ============ */
+function setRadius(km,{run=false}={}){
+  state.r=km; $('radius').value=km;
+  $('rLabel').textContent=fmtR(km); $('rScale').textContent=scaleLabel(km);
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',+b.dataset.r===km));
+  drawCircle(); syncCov(); writeHash();
+  if(run){ fitCircle(); scheduleRun(); }
+}
+$('radius').addEventListener('input',e=>{
+  const km=+e.target.value; state.r=km; $('rLabel').textContent=fmtR(km); $('rScale').textContent=scaleLabel(km);
+  document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',+b.dataset.r===km));
+  drawCircle();
+});
+$('radius').addEventListener('change',e=>{ setRadius(+e.target.value,{run:true}); });
+$('presets').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setRadius(+b.dataset.r,{run:true}); });
+
+function setCenter(lat,lng,{zoom=false}={}){
+  state.lat=lat; state.lng=lng; drawCircle(); writeHash();
+  if(zoom) fitCircle(); else map.panTo([lat,lng]);
+  scheduleRun();
+}
+map.on('click',e=>setCenter(e.latlng.lat,e.latlng.lng));
+
+/* ============ Buscar dirección / geolocalizar ============ */
+async function search(){
+  const q=$('q').value.trim(); if(!q) return;
+  $('sugg').innerHTML='<div class="note">Buscando…</div>';
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ar&q='+encodeURIComponent(q),{headers:{'Accept-Language':'es'}});
+    const js=await r.json();
+    if(!js.length){ $('sugg').innerHTML='<div class="note">Sin resultados. Probá con otra forma de escribirlo.</div>'; return; }
+    $('sugg').innerHTML=js.map((x,i)=>`<div data-i="${i}">${esc(x.display_name)}</div>`).join('');
+    $('sugg').onclick=ev=>{
+      const d=ev.target.closest('div[data-i]'); if(!d) return;
+      const x=js[+d.dataset.i]; $('sugg').innerHTML='';
+      setCenter(+x.lat,+x.lon,{zoom:true});
+    };
+  }catch(err){ $('sugg').innerHTML='<div class="note">No se pudo buscar (¿sin conexión?). Tocá el mapa para elegir el punto.</div>'; }
+}
+$('btnSearch').onclick=search;
+$('q').addEventListener('keydown',e=>{ if(e.key==='Enter') search(); });
+$('btnGeo').onclick=()=>{
+  if(!navigator.geolocation){ setStatus('Tu navegador no permite geolocalización.',true); return; }
+  navigator.geolocation.getCurrentPosition(p=>setCenter(p.coords.latitude,p.coords.longitude,{zoom:true}),()=>setStatus('No se pudo obtener tu ubicación (permiso denegado).',true),{enableHighAccuracy:true,timeout:10000});
+};
+
+/* ============ Overpass ============ */
+const ENDPOINTS=[
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+];
+function buildQuery(){
+  const R=Math.round(state.r*1000), parts=[];
+  for(const c of CATS){
+    if(!state.enabled[c.id]) continue;
+    for(const s of c.any) parts.push(`nwr${selStr(s)}(around:${R},${state.lat},${state.lng});`);
+  }
+  if(!parts.length) return null;
+  return `[out:json][timeout:90];(${parts.join('')});out center tags;`;
+}
+let ctrl=null, runTimer=null, runSeq=0;
+function scheduleRun(){ clearTimeout(runTimer); runTimer=setTimeout(run,700); }
+function setStatus(t,err){ const s=$('status'); s.textContent=t; s.className=err?'err':''; }
+
+async function run(){
+  clearTimeout(runTimer);
+  const q=buildQuery();
+  if(!q){ state.els=[]; render(); setStatus('Elegí al menos un rubro.'); return; }
+  if(ctrl) ctrl.abort();
+  ctrl=new AbortController(); const my=++runSeq;
+  let lastErr=null;
+  for(const ep of ENDPOINTS){
+    setStatus('Consultando OpenStreetMap…');
+    try{
+      const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctrl.signal});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const js=await res.json();
+      if(my!==runSeq) return;
+      ingest(js.elements||[]);
+      setStatus(`Listo: ${state.els.length} elementos en ${fmtR(state.r)} a la redonda.`+(js.remark?' (resultado parcial: '+js.remark+')':''));
+      return;
+    }catch(err){
+      if(err.name==='AbortError') return;
+      lastErr=err;
+    }
+  }
+  setStatus('No se pudo consultar OpenStreetMap ('+(lastErr&&lastErr.message)+'). Probá reducir el radio o reintentar en un rato.',true);
+}
+$('btnRun').onclick=()=>{ fitCircle(); run(); };
+
+function ingest(raw){
+  const els=[];
+  for(const e of raw){
+    const lat=e.lat??(e.center&&e.center.lat), lon=e.lon??(e.center&&e.center.lon);
+    if(lat==null||lon==null||!e.tags) continue;
+    const cats=catsOf(e.tags).filter(id=>state.enabled[id]);
+    if(!cats.length) continue;
+    els.push({id:e.type[0]+e.id,type:e.type,osm:e.id,lat,lon,tags:e.tags,cats,dist:hav(state.lat,state.lng,lat,lon)});
+  }
+  state.els=els; state.loaded=true;
+  render();
+}
+
+/* ============ Render ============ */
+function statusOf(c,count){
+  if(count===0) return state.r>=c.reach*0.5?'gap':'wide';
+  return count<=2?'low':'ok';
+}
+const BADGE={gap:['Hueco','b-gap'],low:['Escaso','b-low'],ok:['Presente','b-ok'],wide:['Ampliar radio','b-wide'],off:['—','b-na']};
+
+function render(){
+  // agrupar
+  const byCat={}; CATS.forEach(c=>byCat[c.id]=[]);
+  state.els.forEach(e=>e.cats.forEach(id=>byCat[id].push(e)));
+  Object.values(byCat).forEach(a=>a.sort((x,y)=>x.dist-y.dist));
+  state.byCat=byCat;
+
+  // marcadores
+  poiLayer.clearLayers();
+  for(const e of state.els){
+    const c=CBY[e.cats[0]], col=GROUPS[c.g].color;
+    const name=e.tags.name||c.name;
+    const m=L.circleMarker([e.lat,e.lon],{radius:6,color:'#fff',weight:1.5,fillColor:col,fillOpacity:.95});
+    m.bindPopup(`<div class="pop"><b>${esc(name)}</b><small>${esc(e.cats.map(id=>CBY[id].name).join(' · '))}<br>a ${fmtDist(e.dist)} del punto · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/${e.type}/${e.osm}">ver en OSM</a></small></div>`);
+    poiLayer.addLayer(m);
+  }
+
+  // tabla de resultados
+  let html='', gaps=[], lows=[];
+  for(const gid of Object.keys(GROUPS)){
+    const cats=CATS.filter(c=>c.g===gid);
+    const allOn=cats.every(c=>state.enabled[c.id]);
+    html+=`<div class="grp"><input type="checkbox" data-g="${gid}" ${allOn?'checked':''}><span class="dot" style="background:${GROUPS[gid].color}"></span>${GROUPS[gid].name}</div>`;
+    for(const c of cats){
+      const on=state.enabled[c.id], list=byCat[c.id], n=list.length;
+      const st=on?(state.loaded?statusOf(c,n):'off'):'off';
+      const [bt,bc]=BADGE[st]||BADGE.off;
+      if(on&&state.loaded){ if(st==='gap') gaps.push(c); if(st==='low') lows.push(c); }
+      const near=on&&n?`más cercano: ${fmtDist(list[0].dist)}`:(on&&state.loaded?`ninguno en ${fmtR(state.r)}`:'');
+      html+=`<div class="cat" data-c="${c.id}"><input type="checkbox" data-cat="${c.id}" ${on?'checked':''}><div>${esc(c.name)}<span class="d">${near}</span></div><span class="n">${on&&state.loaded?n:''}</span><span class="badge ${bc}">${bt}</span></div>`;
+    }
+  }
+  $('results').innerHTML=`<div class="box">${html}</div>`;
+
+  // lectura rápida
+  const sum=[];
+  if(state.loaded){
+    sum.push(`<li><b>${state.els.length}</b> elementos relevantes en un radio de <b>${fmtR(state.r)}</b>.</li>`);
+    if(gaps.length) sum.push(`<li><b style="color:#ff9585">Huecos (${gaps.length}):</b> ${gaps.map(c=>esc(c.name)).join(', ')}.</li>`);
+    if(lows.length) sum.push(`<li><b style="color:#f0bc4a">Escasos (${lows.length}):</b> ${lows.map(c=>esc(c.name)).join(', ')}.</li>`);
+    if(!gaps.length&&!lows.length) sum.push('<li>No se detectan huecos con los rubros elegidos a esta escala.</li>');
+    sum.push('<li class="note">Tocá un rubro de la lista para ver la idea de negocio y su mapa de cobertura.</li>');
+  }
+  $('boxSummary').hidden=!state.loaded;
+  $('summary').innerHTML=sum.join('');
+
+  syncCov();
+}
+
+$('results').addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.g){ CATS.filter(c=>c.g===t.dataset.g).forEach(c=>state.enabled[c.id]=t.checked); scheduleRun(); render(); }
+  else if(t.dataset.cat){ state.enabled[t.dataset.cat]=t.checked; scheduleRun(); render(); }
+});
+$('results').addEventListener('click',e=>{
+  if(e.target.tagName==='INPUT') return;
+  const row=e.target.closest('.cat'); if(!row) return;
+  $('covCat').value=row.dataset.c; onCovCat(true);
+});
+
+/* ============ Cobertura (grilla) ============ */
+const sel=$('covCat');
+CATS.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=GROUPS[c.g].name.split(' ')[0]+' · '+c.name; sel.appendChild(o); });
+function onCovCat(reset){
+  const c=CBY[sel.value];
+  if(c&&reset){ $('covThr').value=Math.min(Math.max(c.reach,0.25),30); }
+  syncCov();
+}
+sel.addEventListener('change',()=>onCovCat(true));
+$('covThr').addEventListener('input',syncCov);
+
+function syncCov(){
+  gridLayer.clearLayers();
+  const c=CBY[sel.value], thr=+$('covThr').value;
+  $('covLabel').textContent=c?fmtR(thr):'—';
+  $('covInfo').textContent=''; $('covIdea').innerHTML='';
+  if(!c) return;
+  if(!state.loaded){ $('covInfo').textContent='Primero analizá la zona.'; return; }
+  if(!state.enabled[c.id]){ $('covInfo').textContent='Activá ese rubro en la lista para analizarlo.'; return; }
+  const pts=state.byCat[c.id]||[];
+  const R=state.r*1000, T=thr*1000, lat0=state.lat*Math.PI/180;
+  const mLat=111320, mLng=111320*Math.cos(lat0);
+  let cell=Math.max(50,2*R/24); cell=cell>=500?Math.round(cell/50)*50:Math.round(cell/10)*10;
+  const px=pts.map(p=>[(p.lon-state.lng)*mLng,(p.lat-state.lat)*mLat]);
+  let tot=0,cov=0;
+  for(let y=-R+cell/2;y<R;y+=cell){
+    for(let x=-R+cell/2;x<R;x+=cell){
+      if(Math.hypot(x,y)>R) continue;
+      let best=Infinity;
+      for(const q of px){ const d=Math.hypot(q[0]-x,q[1]-y); if(d<best) best=d; }
+      const ok=best<=T; tot++; if(ok) cov++;
+      const b=[[state.lat+(y-cell/2)/mLat,state.lng+(x-cell/2)/mLng],[state.lat+(y+cell/2)/mLat,state.lng+(x+cell/2)/mLng]];
+      L.rectangle(b,{stroke:true,weight:.5,color:'#fff',opacity:.5,fillColor:ok?'#3fae5a':'#e0452f',fillOpacity:ok?.22:.38,interactive:false}).addTo(gridLayer);
+    }
+  }
+  const pct=tot?Math.round(100*cov/tot):0;
+  $('covInfo').innerHTML=`<b>${pct}%</b> de la zona queda a menos de ${fmtR(thr)} de ${esc(c.name.toLowerCase())} (${pts.length} en total). Celdas de ${cell>=1000?(cell/1000)+' km':cell+' m'}.`;
+  $('covIdea').innerHTML=`<div class="idea"><b>Idea:</b> ${esc(c.idea)}</div>`;
+}
+
+/* ============ Exportar ============ */
+function download(name,text,type){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type}));
+  a.download=name; document.body.appendChild(a); a.click(); a.remove();
+}
+$('btnCsv').onclick=()=>{
+  if(!state.els.length){ setStatus('No hay datos para exportar. Analizá la zona primero.',true); return; }
+  const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
+  const rows=['rubro,nombre,lat,lon,distancia_m,osm'];
+  state.els.slice().sort((a,b)=>a.dist-b.dist).forEach(e=>rows.push([q(e.cats.map(id=>CBY[id].name).join(' | ')),q(e.tags.name),e.lat,e.lon,Math.round(e.dist),q(`https://www.openstreetmap.org/${e.type}/${e.osm}`)].join(',')));
+  download('zona-nicho.csv','\ufeff'+rows.join('\n'),'text/csv;charset=utf-8');
+};
+$('btnGeojson').onclick=()=>{
+  if(!state.els.length){ setStatus('No hay datos para exportar. Analizá la zona primero.',true); return; }
+  const gj={type:'FeatureCollection',features:state.els.map(e=>({type:'Feature',geometry:{type:'Point',coordinates:[e.lon,e.lat]},properties:{rubros:e.cats.map(id=>CBY[id].name),nombre:e.tags.name||null,distancia_m:Math.round(e.dist),osm:`${e.type}/${e.osm}`}}))};
+  download('zona-nicho.geojson',JSON.stringify(gj),'application/geo+json');
+};
+
+/* ============ Hash (compartir link) ============ */
+function writeHash(){ history.replaceState(null,'',`#${state.lat.toFixed(5)},${state.lng.toFixed(5)},${state.r}`); }
+function readHash(){
+  const m=location.hash.match(/^#(-?\d+\.?\d*),(-?\d+\.?\d*),(\d+\.?\d*)$/);
+  if(m){ state.lat=+m[1]; state.lng=+m[2]; state.r=Math.min(30,Math.max(0.25,+m[3])); }
+}
+
+/* ============ Inicio ============ */
+readHash();
+map.setView([state.lat,state.lng],13);
+setRadius(state.r);
+fitCircle();
+render();
+run();
+</script>
+</body>
+</html>
