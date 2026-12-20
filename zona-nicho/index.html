@@ -65,6 +65,30 @@
   .leaflet-container{background:#dfe3e8;font:inherit}
   .pop b{display:block}
   .pop small{color:#555}
+  #fichaWrap{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:2000;overflow:auto;padding:16px}
+  #fichaWrap.on{display:block}
+  .fbar{max-width:840px;margin:0 auto 10px;display:flex;gap:8px;justify-content:flex-end}
+  #ficha{background:#fff;color:#16202a;max-width:840px;margin:0 auto;padding:34px 38px;font-size:12.5px;line-height:1.45;border-radius:6px}
+  #ficha h1{font-size:22px;margin:0 0 2px;color:#16202a;outline:none}
+  #ficha h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#c63a26;margin:20px 0 6px;border-bottom:2px solid #c63a26;padding-bottom:3px;break-after:avoid}
+  #ficha .meta{color:#5b6875;margin:0 0 6px}
+  #ficha table{width:100%;border-collapse:collapse;margin:4px 0}
+  #ficha th,#ficha td{border:1px solid #cfd6dd;padding:4px 7px;text-align:left;vertical-align:top}
+  #ficha th{background:#eef1f4;font-size:11.5px}
+  #ficha tr{break-inside:avoid}
+  #ficha .st-gap{color:#c63a26;font-weight:700}#ficha .st-low{color:#b57a00;font-weight:700}#ficha .st-ok{color:#2c8a45;font-weight:700}
+  #ficha .blank{min-height:34px;outline:none}
+  #ficha .blank:focus,#ficha h1:focus,#ficha .ed:focus{background:#fff8dc}
+  #ficha .small{font-size:11px;color:#5b6875}
+  #ficha ul{margin:4px 0;padding-left:18px}
+  @media print{
+    html,body{height:auto!important;display:block!important;background:#fff!important}
+    body>*:not(#fichaWrap){display:none!important}
+    #fichaWrap{display:block!important;position:static;background:none;padding:0;overflow:visible}
+    .fbar{display:none}
+    #ficha{max-width:none;padding:0;border-radius:0}
+    @page{margin:14mm}
+  }
   @media (max-width:820px){
     body{flex-direction:column-reverse}
     #side{width:100%;height:58%;border-right:0;border-top:1px solid var(--line)}
@@ -109,7 +133,7 @@
   <div class="box">
     <div class="row" style="justify-content:space-between">
       <button class="pri" id="btnRun">Analizar zona</button>
-      <span class="row"><button id="btnCsv">CSV</button><button id="btnGeojson">GeoJSON</button></span>
+      <span class="row"><button id="btnFicha">📄 Ficha PDF</button><button id="btnCsv">CSV</button><button id="btnGeojson">GeoJSON</button></span>
     </div>
     <div id="status" style="margin-top:8px"></div>
   </div>
@@ -148,6 +172,10 @@
   </p>
 </div>
 <div id="map"></div>
+<div id="fichaWrap">
+  <div class="fbar"><button id="fPrint" class="pri">Imprimir / Guardar como PDF</button><button id="fClose">Cerrar</button></div>
+  <div id="ficha"></div>
+</div>
 
 <script src="vendor/leaflet.js"></script>
 <script src="datos_oficiales.js"></script>
@@ -498,6 +526,7 @@ function detectDepto(){
       const js=await r.json(); if(my!==detSeq) return;
       const a=js.address||{}, st=norm(a.state||'');
       if(st && !st.includes('mendoza')){ state.depto=''; $('depto').value=''; $('ofDetect').textContent='Este punto está fuera de Mendoza: no hay datos oficiales cargados.'; render(); return; }
+      state.place=a.suburb||a.neighbourhood||a.village||a.hamlet||a.town||a.city||a.municipality||'';
       const key=DEPTOS.find(d=>norm(d)===norm(a.county||a.state_district||''));
       if(key){ state.depto=key; $('depto').value=key; $('ofDetect').textContent='Departamento detectado automáticamente.'; }
       else { $('ofDetect').textContent='No pude detectar el departamento: elegilo a mano.'; }
@@ -532,6 +561,83 @@ function renderOficial(){
     <ul class="note" style="margin:2px 0 0;padding-left:18px">${pk}</ul>
     <details><summary>Fuentes</summary><div class="note">${OFICIAL.fuentes.map(esc).join('<br>')}</div></details>`;
 }
+
+
+/* ============ Ficha de zona (imprimible) ============ */
+const CAMPO=[
+  ['Suelo y galpones','Lotes / galpones disponibles: superficie, titular, precio o alquiler, zonificación y estado dominial'],
+  ['Energía','Potencia disponible, trifásica sí/no, distancia a la subestación y a la red de media tensión, prestador'],
+  ['Agua y riego','Derecho de riego (canal/pozo), turno, calidad, provisión industrial y cloacas'],
+  ['Gas','Red de gas natural disponible o alternativas (GLP, GNC)'],
+  ['Accesos y logística','Distancia y estado del acceso a ruta nacional/provincial, paso de camiones, cercanía a tren y a puertos secos'],
+  ['Mano de obra','Oferta local de oficios y perfiles técnicos (consultar escuelas, cámaras, oficina de empleo)'],
+  ['Normativa y trámites','Habilitación municipal, impacto ambiental, incentivos municipales/provinciales vigentes (consultar Municipio y ProMendoza)'],
+  ['Competencia y clientes','Quiénes producen/venden lo mismo en la zona; posibles clientes y proveedores locales'],
+  ['Contactos locales','Municipio, cámara/asociación, administración del parque, cooperativa, referentes']
+];
+function buildFicha(){
+  if(!state.loaded){ setStatus('Primero analizá la zona y después generá la ficha.',true); return; }
+  const d=OFICIAL.deptos[state.depto];
+  const today=new Date().toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'});
+  const place=state.place||'punto elegido';
+  const rows=[], ops=[];
+  for(const c of CATS){
+    if(!state.enabled[c.id]) continue;
+    const list=state.byCat[c.id]||[], n=list.length, st=statusOf(c,n), q=lqOf(c.id);
+    const [bt]=BADGE[st];
+    const near=n?fmtDist(list[0].dist):'—';
+    const off=q?(c.g==='barrio'?`${q.est} (subestima)`:(q.lq===null?`${q.est}`:`${q.est} · ${q.lq.toFixed(1)}×`)):'—';
+    rows.push(`<tr><td>${esc(GROUPS[c.g].name)}</td><td>${esc(c.name)}</td><td>${n}</td><td>${near}</td><td class="st-${st==='gap'?'gap':st==='low'?'low':st==='ok'?'ok':''}">${bt}</td><td>${off}</td></tr>`);
+    if(st==='gap'||st==='low'){
+      const weak=c.g!=='barrio'&&q&&q.lq!==null&&q.lq<.7;
+      const score=(st==='gap'?2:1)+(weak?1:0);
+      ops.push({c,st,weak,score,q});
+    }
+  }
+  ops.sort((a,b)=>b.score-a.score);
+  const top=ops.filter(o=>!['oilgas','energia'].includes(o.c.g)||o.score>=3).slice(0,6);
+  const opsHtml=top.length?`<ul>${top.map(o=>`<li><b>${esc(o.c.name)}</b> (${o.st==='gap'?'hueco':'escaso'} en el radio${o.weak?'; también débil frente a la provincia según datos oficiales':''}). ${esc(o.c.idea)}</li>`).join('')}</ul><div class="small">Son hipótesis para validar en territorio, no recomendaciones de inversión.</div>`:'<div>No se detectan huecos claros con los rubros elegidos a esta escala.</div>';
+
+  let oficial='<div>No hay datos oficiales cargados para este punto (solo Mendoza).</div>';
+  if(d){
+    const L=Object.entries(d.l).sort((a,b)=>b[1][1]-a[1][1]).slice(0,6);
+    const trs=L.map(([l,v])=>{const p=OFICIAL.prov.l[l];const q=p?((v[1]/d.tot[1])/(p[1]/OFICIAL.prov.tot[1])):null;return `<tr><td>${esc(LET_SHORT(l))}</td><td>${v[0].toLocaleString('es-AR')}</td><td>${v[1].toLocaleString('es-AR')}</td><td>${q==null?'—':q.toFixed(1)+'×'}</td></tr>`}).join('');
+    const parks=OFICIAL.parques.filter(x=>x.d===state.depto);
+    oficial=`<div>Departamento <b>${esc(state.depto)}</b> (${OFICIAL.anio}): <b>${d.tot[0].toLocaleString('es-AR')}</b> establecimientos con personal registrado y <b>${d.tot[1].toLocaleString('es-AR')}</b> puestos de trabajo registrados${d.pob?`; población 2022: ${d.pob.toLocaleString('es-AR')}`:''}.</div>
+    <table><tr><th>Sector (principales por empleo)</th><th>Establecimientos</th><th>Puestos</th><th>Peso vs. provincia</th></tr>${trs}</table>
+    <div class="small">Peso vs. provincia: 1,0× = igual que el promedio de Mendoza; ≥1,3× el sector se especializa en el departamento; ≤0,7× es débil. Cuenta solo empleo registrado.</div>
+    <div style="margin-top:6px"><b>Parques industriales (RENPI):</b> ${parks.length?parks.map(x=>`${esc(x.n)} — ${esc(x.loc)} (${esc(x.car)})`).join('; '):'ninguno registrado en este departamento.'}</div>`;
+  }
+  const enabledN=CATS.filter(c=>state.enabled[c.id]).length;
+  $('ficha').innerHTML=`
+    <h1 contenteditable="true">Ficha de zona — ${esc(place)}${state.depto?` (Dpto. ${esc(state.depto)})`:''}</h1>
+    <p class="meta">${today} · Radio de análisis: <b>${fmtR(state.r)}</b> (${scaleLabel(state.r)}) · Punto: ${state.lat.toFixed(5)}, ${state.lng.toFixed(5)} · Elaborado por: <span class="ed" contenteditable="true">________________</span></p>
+
+    <h2>1. Resumen</h2>
+    <div><b>${state.els.length}</b> elementos relevantes mapeados en el radio, sobre ${enabledN} rubros evaluados. Huecos: ${ops.filter(o=>o.st==='gap').map(o=>esc(o.c.name)).join(', ')||'ninguno'}. Escasos: ${ops.filter(o=>o.st==='low').map(o=>esc(o.c.name)).join(', ')||'ninguno'}.</div>
+
+    <h2>2. Oportunidades a validar</h2>
+    ${opsHtml}
+
+    <h2>3. Perfil productivo oficial</h2>
+    ${oficial}
+
+    <h2>4. Detalle por rubro</h2>
+    <table><tr><th>Grupo</th><th>Rubro</th><th>En el radio</th><th>Más cercano</th><th>Estado</th><th>Oficial en el depto.</th></tr>${rows.join('')}</table>
+    <div class="small">"En el radio": elementos en OpenStreetMap. "Oficial": establecimientos con personal registrado en el departamento (CEP) y su peso vs. provincia. En comercio barrial el dato oficial subestima porque no incluye negocios sin empleados.</div>
+
+    <h2>5. Relevamiento de campo (completar)</h2>
+    <table><tr><th style="width:22%">Tema</th><th style="width:38%">Qué relevar</th><th>Resultado</th></tr>
+    ${CAMPO.map(r=>`<tr><td><b>${r[0]}</b></td><td class="small">${r[1]}</td><td class="blank" contenteditable="true"></td></tr>`).join('')}</table>
+
+    <h2>6. Alcance y fuentes</h2>
+    <div class="small">Esta ficha es un diagnóstico preliminar de escritorio. Los datos de OpenStreetMap son colaborativos y pueden estar incompletos, especialmente en zonas rurales; los datos oficiales son por departamento, no por radio. Un "hueco" indica dónde verificar, no una conclusión de mercado. No constituye asesoramiento de inversión.<br>
+    Fuentes: © colaboradores de OpenStreetMap (ODbL); ${OFICIAL.fuentes.map(esc).join('; ')}.</div>`;
+  $('fichaWrap').classList.add('on'); $('fichaWrap').scrollTop=0;
+}
+$('btnFicha').onclick=buildFicha;
+$('fClose').onclick=()=>$('fichaWrap').classList.remove('on');
+$('fPrint').onclick=()=>window.print();
 
 /* ============ Exportar ============ */
 function download(name,text,type){
