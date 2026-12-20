@@ -52,6 +52,14 @@
   #summary li{margin:3px 0}
   .note{font-size:12px;color:var(--mut)}
   .note b{color:var(--txt)}
+  .of{display:block;font-size:11.5px;color:#7fb6e6}
+  .of.low{color:#f0bc4a}
+  .bar{display:grid;grid-template-columns:1fr 46px 40px;gap:6px;align-items:center;font-size:12px;margin:3px 0}
+  .bar i{display:block;height:6px;border-radius:3px;background:#2f6fd0}
+  .bar .tr{background:#0f1419;border-radius:3px;height:6px}
+  .lq{font-variant-numeric:tabular-nums;text-align:right;color:var(--mut)}
+  .lq.hi{color:#6ed08a}.lq.lo{color:#f0bc4a}
+  details summary{cursor:pointer;color:var(--mut);font-size:12.5px;margin-top:6px}
   .legend{font-size:12px;color:var(--mut);display:flex;gap:10px;align-items:center;margin-top:6px}
   .sw{width:12px;height:12px;border-radius:3px;display:inline-block;vertical-align:-2px}
   .leaflet-container{background:#dfe3e8;font:inherit}
@@ -124,17 +132,25 @@
     <div id="covIdea"></div>
   </div>
 
+  <div class="box" id="boxOf">
+    <label class="t">Datos oficiales · producción y empleo</label>
+    <select id="depto"></select>
+    <div id="ofDetect" class="note" style="margin:4px 0 6px"></div>
+    <div id="ofBody"></div>
+  </div>
+
   <div id="results"></div>
 
   <p class="note" style="margin-top:16px">
     <b>Ojo con los datos:</b> OpenStreetMap lo cargan voluntarios. En zonas rurales y en rubros como bodegas chicas, galpones o ductos puede faltar información.
     Un "hueco" es una <b>pista para ir a verificar en el territorio</b> (hablar con vecinos, municipio, cámaras), no una conclusión.
-    "Escaso" = 1 o 2 en el radio. "Ampliar radio" = el rubro se evalúa a mayor escala que la elegida.
+    "Escaso" = 1 o 2 en el radio. <b>Datos oficiales:</b> el CEP cuenta solo establecimientos con empleados registrados (no incluye autónomos, monotributistas ni informales): sirve para industria, logística y agro, pero <b>subestima el comercio barrial</b>. Son datos por departamento, no por radio. "Ampliar radio" = el rubro se evalúa a mayor escala que la elegida.
   </p>
 </div>
 <div id="map"></div>
 
 <script src="vendor/leaflet.js"></script>
+<script src="datos_oficiales.js"></script>
 <script>
 /* ============ Definición de rubros ============
    any: lista de selectores alternativos; cada selector = lista de condiciones [clave, valor, esRegex]
@@ -307,6 +323,7 @@ function setStatus(t,err){ const s=$('status'); s.textContent=t; s.className=err
 
 async function run(){
   clearTimeout(runTimer);
+  detectDepto();
   const q=buildQuery();
   if(!q){ state.els=[]; render(); setStatus('Elegí al menos un rubro.'); return; }
   if(ctrl) ctrl.abort();
@@ -380,7 +397,14 @@ function render(){
       const [bt,bc]=BADGE[st]||BADGE.off;
       if(on&&state.loaded){ if(st==='gap') gaps.push(c); if(st==='low') lows.push(c); }
       const near=on&&n?`más cercano: ${fmtDist(list[0].dist)}`:(on&&state.loaded?`ninguno en ${fmtR(state.r)}`:'');
-      html+=`<div class="cat" data-c="${c.id}"><input type="checkbox" data-cat="${c.id}" ${on?'checked':''}><div>${esc(c.name)}<span class="d">${near}</span></div><span class="n">${on&&state.loaded?n:''}</span><span class="badge ${bc}">${bt}</span></div>`;
+      const q=lqOf(c.id); let of='';
+      if(q&&c.g==='barrio') of=`<span class="of low">Oficial: ${q.est} con personal registrado (no ve negocios sin empleados)</span>`;
+      else if(q){
+        if(q.lq===null) of=`<span class="of low">Oficial: ${q.est} en el depto. (pocos datos para comparar)</span>`;
+        else of=`<span class="of ${q.lq<.7?'low':''}">Oficial: ${q.est} en el depto. · ${q.lq.toFixed(1)}× la presencia provincial</span>`;
+        if(on&&state.loaded&&n===0&&q.est>0) of+=`<span class="of low">OSM no muestra ninguno en el radio, pero el CEP registra ${q.est} en el depto.: puede faltar mapearlos o estar fuera del radio.</span>`;
+      }
+      html+=`<div class="cat" data-c="${c.id}"><input type="checkbox" data-cat="${c.id}" ${on?'checked':''}><div>${esc(c.name)}<span class="d">${near}</span>${of}</div><span class="n">${on&&state.loaded?n:''}</span><span class="badge ${bc}">${bt}</span></div>`;
     }
   }
   $('results').innerHTML=`<div class="box">${html}</div>`;
@@ -392,12 +416,17 @@ function render(){
     if(gaps.length) sum.push(`<li><b style="color:#ff9585">Huecos (${gaps.length}):</b> ${gaps.map(c=>esc(c.name)).join(', ')}.</li>`);
     if(lows.length) sum.push(`<li><b style="color:#f0bc4a">Escasos (${lows.length}):</b> ${lows.map(c=>esc(c.name)).join(', ')}.</li>`);
     if(!gaps.length&&!lows.length) sum.push('<li>No se detectan huecos con los rubros elegidos a esta escala.</li>');
+    if(OFICIAL.deptos[state.depto]){
+      const weak=CATS.filter(c=>!['barrio','oilgas','energia'].includes(c.g)&&state.enabled[c.id]).map(c=>[c,lqOf(c.id)]).filter(([c,q])=>q&&q.lq!==null&&q.lq<.5).map(([c])=>esc(c.name));
+      if(weak.length) sum.push(`<li><b style="color:#7fb6e6">Más débiles que en el resto de la provincia (oficial, ${esc(state.depto)}):</b> ${weak.join(', ')}.</li>`);
+    }
     sum.push('<li class="note">Tocá un rubro de la lista para ver la idea de negocio y su mapa de cobertura.</li>');
   }
   $('boxSummary').hidden=!state.loaded;
   $('summary').innerHTML=sum.join('');
 
   syncCov();
+  renderOficial();
 }
 
 $('results').addEventListener('change',e=>{
@@ -449,6 +478,59 @@ function syncCov(){
   const pct=tot?Math.round(100*cov/tot):0;
   $('covInfo').innerHTML=`<b>${pct}%</b> de la zona queda a menos de ${fmtR(thr)} de ${esc(c.name.toLowerCase())} (${pts.length} en total). Celdas de ${cell>=1000?(cell/1000)+' km':cell+' m'}.`;
   $('covIdea').innerHTML=`<div class="idea"><b>Idea:</b> ${esc(c.idea)}</div>`;
+}
+
+
+/* ============ Datos oficiales (CEP / RENPI) ============ */
+const norm = t => String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^departamento\s+/,'').trim();
+const DEPTOS = Object.keys(OFICIAL.deptos).sort((a,b)=>a.localeCompare(b,'es'));
+$('depto').innerHTML = '<option value="">— elegí un departamento —</option>'+DEPTOS.map(d=>`<option>${esc(d)}</option>`).join('');
+state.depto='';
+$('depto').addEventListener('change',e=>{ state.depto=e.target.value; $('ofDetect').textContent=state.depto?'Elegido a mano.':''; render(); });
+
+let detTimer=null, detSeq=0;
+function detectDepto(){
+  clearTimeout(detTimer);
+  detTimer=setTimeout(async()=>{
+    const my=++detSeq;
+    try{
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=${state.lat}&lon=${state.lng}`,{headers:{'Accept-Language':'es'}});
+      const js=await r.json(); if(my!==detSeq) return;
+      const a=js.address||{}, st=norm(a.state||'');
+      if(st && !st.includes('mendoza')){ state.depto=''; $('depto').value=''; $('ofDetect').textContent='Este punto está fuera de Mendoza: no hay datos oficiales cargados.'; render(); return; }
+      const key=DEPTOS.find(d=>norm(d)===norm(a.county||a.state_district||''));
+      if(key){ state.depto=key; $('depto').value=key; $('ofDetect').textContent='Departamento detectado automáticamente.'; }
+      else { $('ofDetect').textContent='No pude detectar el departamento: elegilo a mano.'; }
+      render();
+    }catch(_){ $('ofDetect').textContent='Sin conexión para detectar el departamento: elegilo a mano.'; }
+  },900);
+}
+const LET_NAMES={A:'Agro y ganadería',B:'Minería y petróleo',C:'Industria',D:'Energía eléctrica y gas',E:'Agua y residuos',F:'Construcción',G:'Comercio y reparación de vehículos',H:'Transporte y almacenamiento',I:'Alojamiento y gastronomía',J:'Información y comunicaciones',K:'Finanzas y seguros',L:'Inmobiliarias',M:'Servicios profesionales y técnicos',N:'Servicios administrativos y de apoyo',O:'Administración pública',P:'Enseñanza',Q:'Salud',R:'Cultura y deportes',S:'Otros servicios'};
+const LET_SHORT=l=>LET_NAMES[l]||l;
+// índice de concentración vs. provincia: (est. del rubro / est. totales del depto) / (idem provincia)
+function lqOf(rid){
+  const d=OFICIAL.deptos[state.depto]; if(!d||!d.r||d.r[rid]===undefined) return null;
+  const p=OFICIAL.prov.r[rid]; if(!p||p[0]<20) return {est:d.r[rid][0],emp:d.r[rid][1],lq:null};
+  return {est:d.r[rid][0],emp:d.r[rid][1],lq:(d.r[rid][0]/d.tot[0])/(p[0]/OFICIAL.prov.tot[0])};
+}
+function renderOficial(){
+  const body=$('ofBody'), d=OFICIAL.deptos[state.depto];
+  if(!d){ body.innerHTML='<div class="note">Elegí un departamento de Mendoza para ver su perfil productivo oficial.</div>'; return; }
+  const L=Object.entries(d.l).sort((a,b)=>b[1][1]-a[1][1]).slice(0,6), maxE=L[0]?L[0][1][1]:1;
+  const bars=L.map(([l,v])=>{
+    const p=OFICIAL.prov.l[l]; const q=p?((v[1]/d.tot[1])/(p[1]/OFICIAL.prov.tot[1])):null;
+    const cl=q==null?'':(q>=1.3?'hi':(q<=.7?'lo':''));
+    return `<div class="bar"><div>${esc(LET_SHORT(l))}<div class="tr"><i style="width:${Math.max(3,100*v[1]/maxE)}%"></i></div></div><span class="lq">${v[1].toLocaleString('es-AR')}</span><span class="lq ${cl}">${q==null?'':q.toFixed(1)+'×'}</span></div>`;
+  }).join('');
+  const parks=OFICIAL.parques.filter(x=>x.d===state.depto);
+  const pk=parks.length?parks.map(x=>`<li><b>${esc(x.n)}</b> · ${esc(x.loc)} (${esc(x.car)})</li>`).join(''):'<li>Ninguno registrado en el RENPI para este departamento.</li>';
+  body.innerHTML=`
+    <div class="note"><b>${d.tot[0].toLocaleString('es-AR')}</b> establecimientos con personal registrado · <b>${d.tot[1].toLocaleString('es-AR')}</b> puestos de trabajo${d.pob?` · población 2022: <b>${d.pob.toLocaleString('es-AR')}</b> (≈${(d.tot[1]/d.pob*100).toFixed(1)} puestos registrados cada 100 hab.)`:''} (${OFICIAL.anio})</div>
+    <div class="note" style="margin-top:8px"><b>Dónde está el empleo</b> (puestos · peso vs. provincia: <span style="color:#6ed08a">≥1,3× se especializa</span>, <span style="color:#f0bc4a">≤0,7× es débil</span>)</div>
+    ${bars}
+    <div class="note" style="margin-top:8px"><b>Parques industriales (RENPI)</b></div>
+    <ul class="note" style="margin:2px 0 0;padding-left:18px">${pk}</ul>
+    <details><summary>Fuentes</summary><div class="note">${OFICIAL.fuentes.map(esc).join('<br>')}</div></details>`;
 }
 
 /* ============ Exportar ============ */
